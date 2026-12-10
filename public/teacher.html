@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="robots" content="noindex">
+<title>Gezi Takip — Öğretmen</title>
+<link rel="stylesheet" href="/vendor/leaflet.css">
+<script src="/vendor/leaflet.js"></script>
+<script src="/vendor/qrcode.js"></script>
+<style>
+  :root { --blue:#1d4ed8; --red:#dc2626; --green:#16a34a; --orange:#ea580c; --gray:#94a3b8; --bg:#f1f5f9; --muted:#64748b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color:#0f172a; }
+  button { font: inherit; border:0; border-radius: 10px; padding: 9px 12px; font-weight: 600; cursor: pointer; background:#e2e8f0; color:#0f172a; }
+  button.blue { background: var(--blue); color:#fff; }
+  button.red { background: var(--red); color:#fff; }
+  button.sm { padding: 6px 9px; font-size: 13px; }
+  input, select, textarea { font: inherit; padding: 10px; border-radius: 10px; border:1px solid #cbd5e1; background:#fff; }
+  .hidden { display:none !important; }
+
+  #login { max-width: 380px; margin: 12vh auto; background:#fff; padding: 22px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  #login input { width:100%; margin: 10px 0; }
+
+  #app { display:flex; flex-direction:column; height:100%; }
+  header { background:#0f172a; color:#fff; padding: 10px 14px; display:flex; align-items:center; gap: 10px; padding-top: calc(10px + env(safe-area-inset-top)); }
+  header h1 { font-size: 17px; margin:0; flex:1; }
+  #conn { width:10px; height:10px; border-radius:50%; background: var(--red); }
+  #conn.ok { background: #22c55e; }
+  #sosBar { background: var(--red); color:#fff; padding: 12px 14px; font-weight: 700; display:flex; gap:10px; align-items:center; animation: blink 1s infinite alternate; }
+  #sosBar span { flex:1; }
+  @keyframes blink { from { background:#dc2626; } to { background:#991b1b; } }
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; background:#0f172a; color:#fff; padding: 12px 16px; border-radius: 12px; z-index: 2000; max-width: 92vw; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+
+  main { flex:1; display:flex; min-height:0; }
+  #mapWrap { position: relative; flex: 1.3; min-height: 0; }
+  #map { position:absolute; inset:0; }
+  #mapBtns { position:absolute; right: 10px; top: 10px; z-index: 500; display:flex; flex-direction:column; gap:6px; }
+  #mapBtns button { box-shadow: 0 1px 4px rgba(0,0,0,.25); background:#fff; }
+  #side { flex: 1; display:flex; flex-direction:column; min-height: 0; background:#fff; border-left: 1px solid #e2e8f0; max-width: 520px; }
+  .tabs { display:flex; border-bottom: 1px solid #e2e8f0; }
+  .tabs button { flex:1; border-radius:0; background: transparent; padding: 12px 6px; border-bottom: 3px solid transparent; color: var(--muted); }
+  .tabs button.on { border-bottom-color: var(--blue); color: var(--blue); }
+  .badge { background: var(--red); color:#fff; border-radius: 99px; padding: 1px 7px; font-size: 12px; margin-left: 4px; }
+  .pane { flex:1; overflow-y:auto; min-height:0; }
+
+  .summary { display:flex; gap: 8px; padding: 10px 12px; font-size: 13px; flex-wrap: wrap; border-bottom: 1px solid #f1f5f9; }
+  .summary span { background:#f1f5f9; border-radius: 99px; padding: 4px 10px; }
+  .stu { display:flex; gap: 10px; padding: 11px 12px; border-bottom: 1px solid #f1f5f9; align-items: flex-start; }
+  .stu .dot { width: 14px; height: 14px; border-radius: 50%; margin-top: 4px; flex:none; }
+  .stu .info { flex:1; min-width:0; }
+  .stu .name { font-weight: 700; }
+  .stu .meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .stu .acts { display:flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .stu.sos { background: #fef2f2; }
+  .empty { color: var(--muted); padding: 30px 16px; text-align:center; }
+
+  #msgPane { display:flex; flex-direction:column; }
+  #msgList { flex:1; overflow-y:auto; padding: 12px; display:flex; flex-direction:column; gap: 8px; min-height: 0; }
+  .msg { max-width: 88%; padding: 9px 11px; border-radius: 12px; font-size: 15px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg small { display:block; font-size: 11px; opacity:.75; margin-bottom: 3px; font-weight: 600; }
+  .msg.t { align-self:flex-end; background:#dbeafe; }
+  .msg.s { align-self:flex-start; background:#f1f5f9; cursor: pointer; }
+  .msg.sos { background:#fee2e2; border: 2px solid var(--red); }
+  #composer { border-top: 1px solid #e2e8f0; padding: 10px; display:flex; flex-direction:column; gap: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  #composer .row { display:flex; gap: 8px; }
+  #composer input { flex:1; min-width:0; }
+  .quick { display:flex; gap:6px; overflow-x:auto; }
+  .quick button { white-space: nowrap; font-size: 13px; padding: 6px 10px; font-weight: 500; }
+
+  #qrPane { padding: 16px; text-align:center; }
+  #qr svg, #qr img { width: min(80vw, 340px); height:auto; }
+  #qrUrl { word-break: break-all; font-size: 13px; color: var(--muted); }
+  .danger { margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+
+  .leaflet-tooltip.lbl { font-weight: 700; font-size: 12px; padding: 2px 6px; }
+
+  @media (max-width: 800px) {
+    main { flex-direction: column; }
+    #mapWrap { flex: none; height: 42vh; }
+    #side { max-width: none; border-left: 0; }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    #qrPrint, #qrPrint * { visibility: visible; }
+    #qrPrint { position: absolute; inset: 0; text-align: center; padding-top: 40px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h2 style="margin-top:0">👩‍🏫 Öğretmen Paneli</h2>
+  <p style="color:var(--muted);font-size:14px">Sunucu kurulurken belirlenen öğretmen şifresini girin.</p>
+  <input id="pw" type="password" placeholder="Öğretmen şifresi" autocomplete="current-password">
+  <button id="loginBtn" class="blue" style="width:100%">Giriş</button>
+  <div id="loginErr" style="color:var(--red);margin-top:10px;font-weight:600"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>🚌 Gezi Takip</h1>
+    <span id="conn" title="Sunucu bağlantısı"></span>
+  </header>
+  <div id="sosBar" class="hidden"><span id="sosText"></span><button class="sm" id="sosShow">Göster</button><button class="sm" id="sosOk">Tamam</button></div>
+  <main>
+    <div id="mapWrap">
+      <div id="map"></div>
+      <div id="mapBtns">
+        <button class="sm" id="fitBtn" title="Tüm öğrencileri göster">👥 Hepsi</button>
+        <button class="sm" id="meBtn" title="Kendi konumumu göster">📍 Ben</button>
+      </div>
+    </div>
+    <div id="side">
+      <div class="tabs">
+        <button data-tab="stuPane" class="on">Öğrenciler <span id="cnt"></span></button>
+        <button data-tab="msgPane">Mesajlar <span id="unread" class="badge hidden"></span></button>
+        <button data-tab="qrPane">Karekod</button>
+      </div>
+      <div id="stuPane" class="pane">
+        <div class="summary" id="summary"></div>
+        <div id="stuList"></div>
+      </div>
+      <div id="msgPane" class="pane hidden">
+        <div id="msgList"><div class="empty">Henüz mesaj yok.</div></div>
+        <form id="composer">
+          <div class="quick">
+            <button type="button">Otobüse dönün 🚌</button>
+            <button type="button">15 dk sonra buluşma noktasında olun</button>
+            <button type="button">Neredesin? Bana yaz.</button>
+            <button type="button">Olduğun yerde kal, geliyorum.</button>
+            <button type="button">Yemek molası 🍽️</button>
+          </div>
+          <div class="row">
+            <select id="to"></select>
+          </div>
+          <div class="row">
+            <input id="text" maxlength="500" placeholder="Mesaj yazın…" autocomplete="off">
+            <button class="blue" type="submit">Gönder</button>
+          </div>
+        </form>
+      </div>
+      <div id="qrPane" class="pane hidden">
+        <div id="qrPrint">
+          <h2 style="margin:4px 0">Gezi Takip</h2>
+          <p style="margin:0 0 10px">Telefonunuzun kamerasıyla okutun</p>
+          <div id="qr"></div>
+          <p id="qrUrl"></p>
+        </div>
+        <button class="blue" onclick="window.print()">🖨️ Yazdır</button>
+        <button id="copyBtn">🔗 Bağlantıyı kopyala</button>
+        <p style="font-size:13px;color:var(--muted);text-align:left">
+          Öğrenciler karekodu okutunca adını yazar, konum ve bildirim iznini verir. Sizin telefon numaranız hiçbir yerde görünmez.
+          <b>Öğrencilere sayfayı kapatmamalarını hatırlatın</b>: telefonlar (özellikle iPhone) tarayıcı arka plandayken konum göndermeyi durdurabilir.
+        </p>
+        <div class="danger">
+          <button class="red" id="resetBtn">Geziyi bitir ve tüm verileri sil</button>
+          <p style="font-size:12px;color:var(--muted)">Tüm öğrenci, konum ve mesaj kayıtları silinir; öğrencilerin paylaşımı durur.</p>
+          <button class="sm" id="logoutBtn">Çıkış yap</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="toast" class="hidden"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const LS = 'gezi-takip-admin';
+  let key = localStorage.getItem(LS) || '';
+  let students = {}, messages = [], tripCode = '', me = null, es = null;
+  let unread = 0, activeTab = 'stuPane', sosQueue = [];
+  const markers = {};
+
+  // ---------- Giriş ----------
+  async function check(k) {
+    const r = await fetch('/api/admin/check', { method: 'POST', headers: { 'X-Admin-Key': k } });
+    return r.ok;
+  }
+  async function login(k) {
+    $('loginErr').textContent = '';
+    try {
+      if (!(await check(k))) { $('loginErr').textContent = 'Şifre yanlış.'; $('login').classList.remove('hidden'); return; }
+    } catch (_) { $('loginErr').textContent = 'Sunucuya ulaşılamadı.'; return; }
+    key = k; localStorage.setItem(LS, k);
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    initMap(); connect();
+    if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (_) {} }
+  }
+  $('loginBtn').onclick = () => { unlockAudio(); login($('pw').value.trim()); };
+  $('pw').onkeydown = (e) => { if (e.key === 'Enter') $('loginBtn').click(); };
+  $('logoutBtn').onclick = () => { localStorage.removeItem(LS); location.reload(); };
+
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Admin-Key': key }, body: JSON.stringify(body || {}) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Hata');
+    return d;
+  }
+
+  // ---------- Uyarılar ----------
+  let audioCtx = null;
+  function unlockAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (_) {} }
+  document.addEventListener('click', unlockAudio);
+  function tone(freqs, dur) {
+    if (!audioCtx) return;
+    let t = audioCtx.currentTime;
+    freqs.forEach(f => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = f; o.type = 'square'; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.start(t); o.stop(t + dur); t += dur + 0.05;
+    });
+  }
+  let swReg = null;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(r => swReg = r).catch(() => {});
+  function sysNotify(title, body) {
+    if (document.visibilityState === 'visible' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const o = { body, tag: 'gezi-' + title, renotify: true };
+    if (swReg) swReg.showNotification(title, o).catch(() => {}); else try { new Notification(title, o); } catch (_) {}
+  }
+  function toast(text) {
+    const t = $('toast'); t.textContent = text; t.classList.remove('hidden');
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 4000);
+  }
+
+  // ---------- Harita ----------
+  let map = null, meMarker = null;
+  function initMap() {
+    if (map) return;
+    map = L.map('map', { zoomControl: true }).setView([39.0, 35.0], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    if ('geolocation' in navigator) {
+      navigator.geolocation.watchPosition(p => {
+        me = { lat: p.coords.latitude, lng: p.coords.longitude };
+        if (!meMarker) {
+          meMarker = L.circleMarker([me.lat, me.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map)
+            .bindTooltip('Ben', { permanent: true, direction: 'top', className: 'lbl', offset: [0, -8] });
+          if (!Object.values(students).some(s => s.lat)) map.setView([me.lat, me.lng], 15);
+        } else meMarker.setLatLng([me.lat, me.lng]);
+        renderList();
+      }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+    }
+  }
+  $('fitBtn').onclick = fitAll;
+  $('meBtn').onclick = () => me ? map.setView([me.lat, me.lng], 17) : toast('Konumunuz alınamadı (konum izni verin).');
+  function fitAll() {
+    const pts = Object.values(students).filter(s => s.lat != null && !s.left).map(s => [s.lat, s.lng]);
+    if (me) pts.push([me.lat, me.lng]);
+    if (pts.length === 1) map.setView(pts[0], 16);
+    else if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 17 });
+    else toast('Henüz konumu gelen öğrenci yok.');
+  }
+
+  // ---------- Durum hesaplama ----------
+  const ago = (ts) => {
+    if (!ts) return '—';
+    const s = Math.round((Date.now() - ts) / 1000);
+    if (s < 60) return 'az önce';
+    if (s < 3600) return Math.floor(s / 60) + ' dk önce';
+    return Math.floor(s / 3600) + ' sa önce';
+  };
+  function dist(a, b) {
+    const R = 6371000, r = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+  const fmtDist = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
+  function hasSos(id) { return sosQueue.includes(id); }
+  function status(s) {
+    const seenAge = Date.now() - (s.lastSeen || 0), locAge = Date.now() - (s.locTs || 0);
+    if (hasSos(s.id)) return { c: 'var(--red)', hex: '#dc2626', t: '🆘 YARDIM İSTEDİ', rank: 0 };
+    if (s.left) return { c: 'var(--gray)', hex: '#94a3b8', t: 'Paylaşımı durdurdu', rank: 5 };
+    if (seenAge > 3 * 60000) return { c: 'var(--red)', hex: '#dc2626', t: 'Bağlantı yok (' + ago(s.lastSeen) + ')', rank: 1 };
+    if (s.locError) return { c: 'var(--red)', hex: '#dc2626', t: s.locError, rank: 1 };
+    if (!s.locTs) return { c: 'var(--orange)', hex: '#ea580c', t: 'Konum bekleniyor', rank: 2 };
+    if (locAge > 3 * 60000) return { c: 'var(--orange)', hex: '#ea580c', t: 'Konum eski (' + ago(s.locTs) + ')', rank: 2 };
+    if (s.visible === false) return { c: 'var(--orange)', hex: '#ea580c', t: 'Sayfa arka planda', rank: 3 };
+    return { c: 'var(--green)', hex: '#16a34a', t: 'Canlı', rank: 4 };
+  }
+
+  // ---------- Çizim ----------
+  function el(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) { if (k.startsWith('on')) e[k] = attrs[k]; else if (k === 'style') e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    kids.flat().forEach(c => c != null && e.append(c.nodeType ? c : document.createTextNode(c)));
+    return e;
+  }
+  function updateMarker(s) {
+    if (!map) return;
+    const st = status(s);
+    if (s.lat == null) return;
+    let m = markers[s.id];
+    if (!m) {
+      m = markers[s.id] = L.circleMarker([s.lat, s.lng], { radius: 9, color: '#fff', weight: 2, fillOpacity: 1 }).addTo(map)
+        .bindTooltip('', { permanent: true, direction: 'top', className: 'lbl', offset: [0, -8] });
+      m.on('click', () => selectStudent(s.id));
+    }
+    m.setLatLng([s.lat, s.lng]);
+    m.setStyle({ fillColor: st.hex, opacity: s.left ? .4 : 1, fillOpacity: s.left ? .4 : 1 });
+    m.setTooltipContent(s.name.split(' ')[0] + (hasSos(s.id) ? ' 🆘' : ''));
+  }
+  function renderList() {
+    const arr = Object.values(students).sort((a, b) => status(a).rank - status(b).rank || a.name.localeCompare(b.name, 'tr'));
+    const live = arr.filter(s => status(s).rank === 4).length;
+    const problem = arr.filter(s => status(s).rank <= 2).length;
+    $('cnt').textContent = '(' + arr.length + ')';
+    $('summary').replaceChildren(
+      el('span', null, '👥 ' + arr.length + ' öğrenci'),
+      el('span', { style: 'color:#15803d' }, '● ' + live + ' canlı'),
+      el('span', { style: problem ? 'color:#b91c1c;font-weight:700' : '' }, '⚠ ' + problem + ' dikkat'),
+    );
+    const list = $('stuList');
+    if (!arr.length) { list.replaceChildren(el('div', { class: 'empty' }, 'Henüz katılan öğrenci yok. "Karekod" sekmesindeki kodu öğrencilere okutun.')); }
+    else list.replaceChildren(...arr.map(s => {
+      const st = status(s);
+      const bits = [st.t];
+      if (s.locTs) bits.push('konum ' + ago(s.locTs) + (s.acc ? ' (±' + Math.round(s.acc) + ' m)' : ''));
+      if (me && s.lat != null) bits.push('📏 ' + fmtDist(dist(me, s)));
+      if (s.battery != null) bits.push((s.battery <= 20 ? '🪫 ' : '🔋 ') + s.battery + '%' + (s.charging ? '⚡' : ''));
+      return el('div', { class: 'stu' + (hasSos(s.id) ? ' sos' : ''), id: 'stu-' + s.id },
+        el('span', { class: 'dot', style: 'background:' + st.c }),
+        el('div', { class: 'info' },
+          el('div', { class: 'name' }, s.name),
+          el('div', { class: 'meta' }, bits.join(' · ')),
+          el('div', { class: 'acts' },
+            s.lat != null ? el('button', { class: 'sm', onclick: () => focus(s.id) }, '🗺️ Harita') : null,
+            el('button', { class: 'sm', onclick: () => dm(s.id) }, '💬 Mesaj'),
+            s.lat != null ? el('a', { href: 'https://www.google.com/maps/dir/?api=1&destination=' + s.lat + ',' + s.lng, target: '_blank', rel: 'noopener' },
+              el('button', { class: 'sm' }, '🧭 Yol tarifi')) : null,
+            hasSos(s.id) ? el('button', { class: 'sm red', onclick: () => clearSos(s.id) }, 'Çözüldü') : null,
+            el('button', { class: 'sm', onclick: () => remove(s.id) }, '✖'),
+          )));
+    }));
+    renderTo();
+  }
+  function renderTo() {
+    const sel = $('to'), cur = sel.value || 'all';
+    const opts = [el('option', { value: 'all' }, '📢 Herkese (' + Object.keys(students).length + ' öğrenci)')]
+      .concat(Object.values(students).sort((a, b) => a.name.localeCompare(b.name, 'tr')).map(s => el('option', { value: s.id }, '👤 ' + s.name)));
+    sel.replaceChildren(...opts);
+    sel.value = students[cur] || cur === 'all' ? cur : 'all';
+  }
+  function msgNode(m) {
+    const fromT = m.from === 'teacher';
+    const who = fromT ? (m.to === 'all' ? 'Siz → Herkese' : 'Siz → ' + (students[m.to]?.name || 'öğrenci')) : (m.name || students[m.from]?.name || 'Öğrenci');
+    const time = new Date(m.ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const n = el('div', { class: 'msg ' + (fromT ? 't' : 's') + (m.sos ? ' sos' : '') }, el('small', null, (m.sos ? '🆘 ' : '') + who + ' · ' + time), m.text);
+    if (!fromT) n.onclick = () => { $('to').value = m.from; if (students[m.from]?.lat != null) focus(m.from, true); $('text').focus(); };
+    return n;
+  }
+  function renderMessages() {
+    const list = $('msgList');
+    if (!messages.length) return list.replaceChildren(el('div', { class: 'empty' }, 'Henüz mesaj yok. Aşağıdan tüm öğrencilere veya tek bir öğrenciye yazabilirsiniz.'));
+    list.replaceChildren(...messages.map(msgNode));
+    list.scrollTop = list.scrollHeight;
+  }
+
+  // ---------- Etkileşim ----------
+  function setTab(id) {
+    activeTab = id;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+    ['stuPane', 'msgPane', 'qrPane'].forEach(p => $(p).classList.toggle('hidden', p !== id));
+    if (id === 'msgPane') { unread = 0; $('unread').classList.add('hidden'); $('msgList').scrollTop = 1e9; }
+    if (id === 'qrPane') drawQr();
+    setTimeout(() => map && map.invalidateSize(), 50);
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  function focus(id, keepTab) {
+    const s = students[id]; if (!s || s.lat == null) return;
+    map.setView([s.lat, s.lng], 17); markers[id]?.openTooltip();
+    if (window.innerWidth <= 800) window.scrollTo(0, 0);
+  }
+  function selectStudent(id) {
+    setTab('stuPane');
+    const row = $('stu-' + id); if (row) { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); row.style.outline = '2px solid #1d4ed8'; setTimeout(() => row.style.outline = '', 1500); }
+  }
+  function dm(id) { setTab('msgPane'); $('to').value = id; $('text').focus(); }
+  async function remove(id) {
+    if (!confirm((students[id]?.name || 'Öğrenci') + ' listeden silinsin mi? Telefonu paylaşımı durduracak.')) return;
+    await post('/api/admin/remove', { id }).catch(e => toast(e.message));
+  }
+  function clearSos(id) { sosQueue = sosQueue.filter(x => x !== id); updateSosBar(); renderList(); if (students[id]) updateMarker(students[id]); }
+  function updateSosBar() {
+    const bar = $('sosBar');
+    if (!sosQueue.length) return bar.classList.add('hidden');
+    bar.classList.remove('hidden');
+    $('sosText').textContent = '🆘 YARDIM: ' + sosQueue.map(id => students[id]?.name || '?').join(', ');
+  }
+  $('sosShow').onclick = () => { const id = sosQueue[0]; focus(id); selectStudent(id); };
+  $('sosOk').onclick = () => { clearSos(sosQueue[0]); };
+
+  document.querySelectorAll('.quick button').forEach(b => b.onclick = () => { $('text').value = b.textContent; $('text').focus(); });
+  $('composer').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $('text').value.trim(); if (!text) return;
+    const to = $('to').value;
+    if (to === 'all' && !confirm('Bu mesaj TÜM öğrencilere gidecek:\n\n' + text)) return;
+    $('text').value = '';
+    try { await post('/api/admin/send', { to, text }); toast('Gönderildi ✓'); }
+    catch (err) { $('text').value = text; toast('Gönderilemedi: ' + err.message); }
+  };
+
+  // ---------- Karekod ----------
+  function joinUrl() { return location.origin + '/?t=' + encodeURIComponent(tripCode); }
+  function drawQr() {
+    if (!tripCode) return;
+    const url = joinUrl();
+    $('qrUrl').textContent = url;
+    if (typeof qrcode === 'undefined') { $('qr').textContent = 'Karekod kütüphanesi yüklenemedi; bağlantıyı kopyalayıp bir karekod oluşturucuya yapıştırın.'; return; }
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  }
+  $('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(joinUrl()); toast('Bağlantı kopyalandı'); } catch (_) { prompt('Bağlantı:', joinUrl()); } };
+  $('resetBtn').onclick = async () => {
+    if (!confirm('Gezi bitirilsin ve TÜM veriler silinsin mi? Bu işlem geri alınamaz.')) return;
+    try { await post('/api/admin/reset'); } catch (e) { return toast(e.message); }
+    location.reload();
+  };
+
+  // ---------- Canlı bağlantı ----------
+  function connect() {
+    if (es) es.close();
+    es = new EventSource('/api/admin/stream?key=' + encodeURIComponent(key));
+    es.onopen = () => $('conn').classList.add('ok');
+    es.onerror = () => {
+      $('conn').classList.remove('ok');
+      if (es.readyState === EventSource.CLOSED) setTimeout(async () => {
+        try { if (await check(key)) connect(); else location.reload(); } catch (_) { setTimeout(connect, 5000); }
+      }, 3000);
+    };
+    es.addEventListener('init', e => {
+      const d = JSON.parse(e.data);
+      tripCode = d.tripCode; messages = d.messages; students = {};
+      Object.values(markers).forEach(m => m.remove()); for (const k in markers) delete markers[k];
+      d.students.forEach(s => { students[s.id] = s; updateMarker(s); });
+      renderList(); renderMessages(); drawQr();
+      if (!d.students.length) setTab('qrPane'); else if (Object.values(students).some(s => s.lat != null)) fitAll();
+    });
+    es.addEventListener('student', e => {
+      const s = JSON.parse(e.data);
+      const isNew = !students[s.id];
+      const hadLoc = students[s.id]?.lat != null;
+      students[s.id] = s;
+      updateMarker(s); renderList();
+      if (isNew) toast('✅ ' + s.name + ' katıldı');
+      if (!hadLoc && s.lat != null && Object.values(students).filter(x => x.lat != null).length === 1) fitAll();
+    });
+    es.addEventListener('message', e => {
+      const m = JSON.parse(e.data);
+      if (messages.some(x => x.id === m.id)) return;
+      messages.push(m);
+      const list = $('msgList'); if (list.querySelector('.empty')) list.replaceChildren();
+      list.appendChild(msgNode(m)); list.scrollTop = list.scrollHeight;
+      if (m.from !== 'teacher') {
+        if (activeTab !== 'msgPane') { unread++; $('unread').textContent = unread; $('unread').classList.remove('hidden'); }
+        if (m.sos) {
+          if (!sosQueue.includes(m.from)) sosQueue.push(m.from);
+          updateSosBar(); renderList(); if (students[m.from]) updateMarker(students[m.from]);
+          tone([988, 784, 988, 784, 988, 784], 0.22);
+          if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+          sysNotify('🆘 YARDIM: ' + m.name, m.text);
+          focus(m.from);
+        } else {
+          tone([660, 880], 0.15);
+          if (navigator.vibrate) navigator.vibrate(200);
+          toast('💬 ' + m.name + ': ' + m.text);
+          sysNotify('💬 ' + m.name, m.text);
+        }
+      }
+    });
+  }
+  // "x dk önce" yazılarını ve durum renklerini güncel tut
+  setInterval(() => { if (map) { Object.values(students).forEach(updateMarker); renderList(); } }, 15000);
+  // Açık sekme uykuya dalarsa geri gelince bağlantıyı tazele
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && key && es && es.readyState === 2) connect(); });
+
+  if (key) login(key); else $('pw').focus();
+})();
+</script>
+</body>
+</html>

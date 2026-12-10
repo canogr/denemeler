@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<title>Gezi Takip — Öğrenci</title>
+<style>
+  :root { --blue:#1d4ed8; --red:#dc2626; --green:#16a34a; --bg:#f1f5f9; --card:#fff; --muted:#64748b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#0f172a; }
+  .wrap { max-width: 520px; margin: 0 auto; min-height:100%; display:flex; flex-direction:column; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 22px; margin: 8px 0 4px; }
+  p { line-height: 1.45; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  label { font-weight: 600; display:block; margin-bottom: 6px; }
+  input[type=text] { width:100%; font-size: 17px; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin: 14px 0; font-size: 15px; }
+  .check input { width: 22px; height: 22px; margin-top: 1px; flex: none; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 14px 16px; font-weight: 700; cursor: pointer; }
+  .primary { background: var(--blue); color:#fff; width:100%; font-size: 17px; }
+  .primary:disabled { opacity: .5; }
+  .sos { background: var(--red); color: #fff; width: 100%; font-size: 20px; padding: 18px; letter-spacing: .5px; }
+  .ghost { background: transparent; color: var(--muted); font-weight: 500; padding: 8px; font-size: 14px; }
+  .err { color: var(--red); font-weight: 600; margin-top: 10px; }
+  .status { display:flex; align-items:center; gap:10px; font-size: 14px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #94a3b8; flex:none; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(22,163,74,.2); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 0 4px rgba(220,38,38,.2); }
+  .warn { background:#fef3c7; color:#78350f; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+  #chat { flex: 1; overflow-y:auto; display:flex; flex-direction:column; gap: 8px; min-height: 200px; max-height: 50vh; }
+  .msg { max-width: 85%; padding: 10px 12px; border-radius: 14px; font-size: 16px; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; }
+  .msg small { display:block; font-size: 11px; opacity: .7; margin-top: 4px; }
+  .msg.in { background: #dbeafe; align-self:flex-start; border-bottom-left-radius: 4px; }
+  .msg.in.all { background: #e0e7ff; }
+  .msg.out { background: #dcfce7; align-self:flex-end; border-bottom-right-radius: 4px; }
+  .msg.out.sos { background: #fee2e2; color: #7f1d1d; font-weight: 600; }
+  .empty { color: var(--muted); text-align:center; margin: auto; font-size: 14px; }
+  .send { display:flex; gap: 8px; margin-top: 10px; }
+  .send input { flex:1; }
+  .send button { background: var(--blue); color:#fff; }
+  #banner { position: fixed; top: 0; left: 0; right: 0; background: var(--blue); color:#fff; padding: 16px; font-size: 17px; font-weight: 600; transform: translateY(-110%); transition: transform .25s; z-index: 10; padding-top: calc(16px + env(safe-area-inset-top)); }
+  #banner.show { transform: none; }
+  .hidden { display: none !important; }
+  .center { text-align:center; }
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<div class="wrap">
+
+  <!-- Geçersiz kod -->
+  <section id="v-bad" class="hidden">
+    <div class="card center">
+      <h1>Karekod geçersiz</h1>
+      <p>Bu bağlantı çalışmıyor. Lütfen öğretmeninizin karekodunu tekrar okutun.</p>
+    </div>
+  </section>
+
+  <!-- Katılım -->
+  <section id="v-join" class="hidden">
+    <h1>🚌 Gezi Takip</h1>
+    <p style="color:var(--muted);margin-top:0">Öğretmeninizle telefon numarası paylaşmadan iletişim kurun.</p>
+    <div class="card">
+      <label for="name">Adınız ve soyadınız</label>
+      <input id="name" type="text" autocomplete="name" maxlength="40" placeholder="Örn. Ayşe Yılmaz">
+      <div class="check">
+        <input id="consent" type="checkbox">
+        <label for="consent" style="font-weight:400;margin:0">
+          Gezi boyunca <b>konumumun öğretmenimle paylaşılmasını</b> kabul ediyorum.
+          Konumum sadece bu sayfa açıkken gönderilir ve yalnızca öğretmenim görür.
+        </label>
+      </div>
+      <button id="joinBtn" class="primary" disabled>Katıl ve konumu paylaş</button>
+      <div id="joinErr" class="err"></div>
+    </div>
+    <p style="font-size:13px;color:var(--muted)">Bir sonraki adımda telefonunuz <b>konum</b> ve <b>bildirim</b> izni isteyecek. Lütfen ikisine de <b>İzin Ver</b> deyin.</p>
+  </section>
+
+  <!-- Ana ekran -->
+  <section id="v-main" class="hidden" style="display:flex;flex-direction:column;flex:1">
+    <div class="card status">
+      <span id="locDot" class="dot"></span>
+      <div style="flex:1">
+        <div id="locText"><b>Konum bekleniyor…</b></div>
+        <div id="who" style="color:var(--muted);font-size:13px"></div>
+      </div>
+      <span id="connDot" class="dot" title="Bağlantı"></span>
+    </div>
+    <div class="warn">📌 <b>Bu sayfayı kapatmayın.</b> Telefonu cebinize koyabilirsiniz ama başka uygulamaya geçerseniz veya ekran uzun süre kilitlenirse konum gönderimi durabilir. Tekrar açtığınızda kaldığı yerden devam eder.</div>
+    <div class="card" style="flex:1;display:flex;flex-direction:column">
+      <div style="font-weight:700;margin-bottom:8px">💬 Öğretmen mesajları</div>
+      <div id="chat"><div class="empty">Henüz mesaj yok. Öğretmeninizin mesajları burada görünecek.</div></div>
+      <form class="send" id="sendForm">
+        <input id="text" type="text" maxlength="500" placeholder="Öğretmene yaz…" autocomplete="off">
+        <button type="submit">Gönder</button>
+      </form>
+    </div>
+    <button id="sosBtn" class="sos">🆘 YARDIM / KAYBOLDUM</button>
+    <div class="center"><button id="leaveBtn" class="ghost">Geziden ayrıl (konum paylaşımını durdur)</button></div>
+  </section>
+
+  <!-- Ayrıldı -->
+  <section id="v-left" class="hidden">
+    <div class="card center">
+      <h1>Paylaşım durduruldu</h1>
+      <p>Konumunuz artık gönderilmiyor. Tekrar katılmak için karekodu yeniden okutun.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const T = params.get('t');
+  const KEY = 'gezi-takip';
+  let session = null;
+  try { session = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}
+  if (session && T && session.t !== T) session = null;
+
+  const views = ['v-bad', 'v-join', 'v-main', 'v-left'];
+  function show(v) { views.forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+
+  async function api(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(data.error || 'Hata'); e.status = r.status; throw e; }
+    return data;
+  }
+
+  // ---------- Ses / titreşim / bildirim ----------
+  let audioCtx = null;
+  function unlockAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch (_) {} }
+  function beep() {
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    [0, 0.25].forEach(d => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.3, t0 + d); g.gain.exponentialRampToValueAtTime(0.001, t0 + d + 0.2);
+      o.start(t0 + d); o.stop(t0 + d + 0.2);
+    });
+  }
+  let swReg = null;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(r => swReg = r).catch(() => {});
+  function notify(text) {
+    beep();
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+    const b = $('banner'); b.textContent = '📢 Öğretmen: ' + text; b.classList.add('show');
+    clearTimeout(notify.t); notify.t = setTimeout(() => b.classList.remove('show'), 6000);
+    if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
+      const opts = { body: text, tag: 'gezi', renotify: true, vibrate: [300, 150, 300] };
+      if (swReg) swReg.showNotification('Öğretmeninizden mesaj', opts).catch(() => {});
+      else try { new Notification('Öğretmeninizden mesaj', opts); } catch (_) {}
+    }
+  }
+  $('banner').onclick = () => $('banner').classList.remove('show');
+
+  // ---------- Ekranı açık tut ----------
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
+  }
+
+  // ---------- Mesajlar ----------
+  const seen = new Set();
+  function fmt(ts) { return new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); }
+  function addMsg(m, alert) {
+    if (seen.has(m.id)) return; seen.add(m.id);
+    const chat = $('chat');
+    const empty = chat.querySelector('.empty'); if (empty) empty.remove();
+    const out = m.from !== 'teacher';
+    const d = document.createElement('div');
+    d.className = 'msg ' + (out ? 'out' : 'in') + (m.to === 'all' ? ' all' : '') + (m.sos ? ' sos' : '');
+    d.textContent = (m.sos ? '🆘 ' : '') + m.text;
+    const s = document.createElement('small');
+    s.textContent = (out ? 'Siz' : (m.to === 'all' ? 'Öğretmen → herkese' : 'Öğretmen → size')) + ' · ' + fmt(m.ts);
+    d.appendChild(s);
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+    if (alert && !out) notify(m.text);
+  }
+
+  // ---------- Bağlantı (SSE) ----------
+  let es = null;
+  function connect() {
+    if (es) es.close();
+    es = new EventSource('/api/stream?id=' + encodeURIComponent(session.id) + '&secret=' + encodeURIComponent(session.secret));
+    es.addEventListener('history', e => JSON.parse(e.data).forEach(m => addMsg(m, false)));
+    es.addEventListener('message', e => addMsg(JSON.parse(e.data), true));
+    es.addEventListener('removed', () => { stop(); show('v-left'); });
+    es.onopen = () => $('connDot').className = 'dot ok';
+    es.onerror = async () => {
+      $('connDot').className = 'dot bad';
+      // Sunucu yeniden başlatıldıysa oturum kaybolmuş olabilir: yeniden katıl
+      if (es.readyState === EventSource.CLOSED) { es = null; setTimeout(() => rejoin().then(connect).catch(() => setTimeout(connect, 5000)), 2000); }
+    };
+  }
+  async function rejoin() {
+    let r;
+    try { r = await api('/api/join', { t: session.t, name: session.name, id: session.id, secret: session.secret }); }
+    catch (e) { if (e.status === 403) { stop(); show('v-bad'); } throw e; }
+    session = Object.assign(session, r);
+    localStorage.setItem(KEY, JSON.stringify(session));
+    setTimeout(() => sendLoc(true), 0);   // yeniden bağlanınca konumu hemen gönder
+  }
+
+  // ---------- Konum ----------
+  let watchId = null, last = null, lastSent = 0, sendTimer = null, battery = null, locError = null, active = false;
+  function setLoc(ok, html) { $('locDot').className = 'dot ' + (ok ? 'ok' : 'bad'); $('locText').innerHTML = html; }
+  async function sendLoc(force) {
+    if (!active || !session) return;
+    const now = Date.now();
+    if (!force && now - lastSent < 8000) { clearTimeout(sendTimer); sendTimer = setTimeout(() => sendLoc(true), 8000 - (now - lastSent)); return; }
+    lastSent = now;
+    const body = { id: session.id, secret: session.secret, visible: document.visibilityState === 'visible' };
+    if (last) { body.lat = last.latitude; body.lng = last.longitude; body.acc = last.accuracy; }
+    if (locError) body.locError = locError;
+    if (battery) { body.battery = battery.level; body.charging = battery.charging; }
+    try {
+      await api('/api/loc', body);
+      if (last && !locError) setLoc(true, '<b>Konum paylaşılıyor ✓</b> <span style="color:#64748b">(' + fmt(now) + ', ±' + Math.round(last.accuracy) + ' m)</span>');
+    } catch (e) {
+      if (e.status === 401) { try { await rejoin(); connect(); } catch (_) {} }
+    }
+  }
+  function startGeo() {
+    if (!('geolocation' in navigator)) { locError = 'Tarayıcı konumu desteklemiyor'; setLoc(false, '<b>Bu tarayıcı konumu desteklemiyor.</b>'); return; }
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    watchId = navigator.geolocation.watchPosition(pos => {
+      last = pos.coords; locError = null; sendLoc(false);
+    }, err => {
+      locError = err.code === 1 ? 'Konum izni verilmedi' : 'Konum alınamıyor';
+      setLoc(false, err.code === 1
+        ? '<b>Konum izni kapalı!</b><br><span style="font-size:13px">Telefon ayarlarından bu siteye / tarayıcıya konum izni verin, sonra sayfayı yenileyin.</span>'
+        : '<b>Konum alınamıyor…</b> Açık alana çıkmayı deneyin.');
+      sendLoc(true);
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+  }
+
+  async function start() {
+    active = true;
+    show('v-main');
+    $('who').textContent = session.name;
+    try { if (navigator.getBattery) { battery = await navigator.getBattery(); } } catch (_) {}
+    startGeo();
+    connect();
+    keepAwake();
+    clearInterval(start.hb);
+    start.hb = setInterval(() => sendLoc(true), 30000);   // konum değişmese de "hayattayım" sinyali
+  }
+  function stop() {
+    active = false;
+    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    if (es) es.close();
+    clearInterval(start.hb);
+    localStorage.removeItem(KEY);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!active) return;
+    if (document.visibilityState === 'visible') { keepAwake(); startGeo(); sendLoc(true); if (!es || es.readyState === 2) connect(); }
+    else sendLoc(true);
+  });
+
+  // ---------- Arayüz ----------
+  const syncBtn = () => $('joinBtn').disabled = !($('consent').checked && $('name').value.trim().length >= 2);
+  $('consent').onchange = syncBtn; $('name').oninput = syncBtn;
+
+  $('joinBtn').onclick = async () => {
+    $('joinErr').textContent = '';
+    $('joinBtn').disabled = true;
+    unlockAudio();
+    // İzinleri kullanıcı dokunuşu sırasında iste
+    if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch (_) {} }
+    try {
+      const r = await api('/api/join', { t: T, name: $('name').value });
+      session = { t: T, id: r.id, secret: r.secret, name: r.name };
+      localStorage.setItem(KEY, JSON.stringify(session));
+      start();
+    } catch (e) {
+      $('joinErr').textContent = e.message;
+      syncBtn();
+    }
+  };
+
+  $('sendForm').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const text = $('text').value.trim(); if (!text) return;
+    $('text').value = '';
+    try { addMsg(await api('/api/msg', { id: session.id, secret: session.secret, text }), false); }
+    catch (e) { $('text').value = text; alert('Gönderilemedi: ' + e.message); }
+  };
+  $('sosBtn').onclick = async () => {
+    if (!confirm('Öğretmeninize ACİL YARDIM bildirimi ve konumunuz gönderilsin mi?')) return;
+    await sendLoc(true);
+    try { addMsg(await api('/api/msg', { id: session.id, secret: session.secret, sos: true, text: 'YARDIM! Kayboldum / yardıma ihtiyacım var.' }), false); alert('Yardım çağrısı gönderildi. Olduğunuz yerde kalın, öğretmeniniz size ulaşacak.'); }
+    catch (e) { alert('Gönderilemedi, tekrar deneyin: ' + e.message); }
+  };
+  $('leaveBtn').onclick = async () => {
+    if (!confirm('Konum paylaşımını durdurup geziden ayrılmak istiyor musunuz? Öğretmeniniz artık sizi göremez.')) return;
+    try { await api('/api/leave', { id: session.id, secret: session.secret }); } catch (_) {}
+    stop(); show('v-left');
+  };
+  document.addEventListener('click', unlockAudio, { once: true });
+
+  // ---------- Başlangıç ----------
+  if (session) { $('name').value = session.name; start(); }
+  else if (!T) show('v-bad');
+  else show('v-join');
+})();
+</script>
+</body>
+</html>
