@@ -119,8 +119,11 @@
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   // Kod iki şekilde gelebilir: site.com/K7M3P  ya da  site.com/?t=K7M3P
-  const norm = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  let T = norm(params.get('t') || location.pathname.replace(/^\/+|\/+$/g, '')) || null;
+  const TR = { 'ç': 'C', 'Ç': 'C', 'ğ': 'G', 'Ğ': 'G', 'ı': 'I', 'İ': 'I', 'ö': 'O', 'Ö': 'O', 'ş': 'S', 'Ş': 'S', 'ü': 'U', 'Ü': 'U' };
+  const norm = (c) => String(c || '').replace(/[çÇğĞıİöÖşŞüÜ]/g, ch => TR[ch]).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let pathCode = location.pathname.replace(/^\/+|\/+$/g, '');
+  try { pathCode = decodeURIComponent(pathCode); } catch (_) {}
+  let T = norm(params.get('t') || pathCode) || null;
   const KEY = 'gezi-takip';
   let session = null;
   try { session = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}

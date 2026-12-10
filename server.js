@@ -18,14 +18,16 @@ if (!state.adminKey) state.adminKey = crypto.randomBytes(5).toString('hex');
 
 // Gezi kodu: kısa, elle yazılabilir (karışan 0/O, 1/I gibi harfler yok). Örn: K7M3P
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+const TR = { 'ç': 'C', 'Ç': 'C', 'ğ': 'G', 'Ğ': 'G', 'ı': 'I', 'İ': 'I', 'ö': 'O', 'Ö': 'O', 'ş': 'S', 'Ş': 'S', 'ü': 'U', 'Ü': 'U' };
+const normCode = (c) => String(c || '').replace(/[çÇğĞıİöÖşŞüÜ]/g, ch => TR[ch]).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 const codeFrom = (bytes) => Array.from(bytes.subarray(0, 5), b => ALPH[b % ALPH.length]).join('');
-const newCode = () => codeFrom(crypto.randomBytes(5));
-// Öncelik: TRIP_CODE ortam değişkeni > kayıtlı kod > şifreden türetilen sabit kod
-// (türetilen kod sayesinde ücretsiz sunucu veriyi kaybedip yeniden başlasa da kod değişmez)
-if (process.env.TRIP_CODE) state.tripCode = normCode(process.env.TRIP_CODE);
-if (!state.tripCode || !/^[A-Z0-9]{3,12}$/.test(state.tripCode))
-  state.tripCode = codeFrom(crypto.createHmac('sha256', state.adminKey).update('gezi-kodu').digest());
+// Gezi kodu HİÇ DEĞİŞMEZ (basılı karekod/afiş hep çalışsın diye):
+// TRIP_CODE ortam değişkeni varsa o, yoksa öğretmen şifresinden türetilen sabit kod.
+const envCode = normCode(process.env.TRIP_CODE);
+if (process.env.TRIP_CODE && !/^[A-Z0-9]{3,12}$/.test(envCode))
+  console.warn(`UYARI: TRIP_CODE "${process.env.TRIP_CODE}" geçersiz (3-12 harf/rakam olmalı); şifreden türetilen kod kullanılıyor.`);
+state.tripCode = /^[A-Z0-9]{3,12}$/.test(envCode) ? envCode
+  : codeFrom(crypto.createHmac('sha256', state.adminKey).update('gezi-kodu').digest());
 
 let dirty = true;
 function save() {
@@ -127,7 +129,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && /^\/vendor\/(images\/)?[\w.-]+$/.test(p)) return serveFile(res, p.slice(1));
     if (req.method === 'GET' && p === '/health') return json(res, 200, { ok: true });
     // Kısa bağlantı: site.com/K7M3P  → öğrenci sayfası (kodu sayfa adresten okur)
-    if (req.method === 'GET' && /^\/[A-Za-z0-9]{3,12}\/?$/.test(p)) return serveFile(res, 'student.html');
+    if (req.method === 'GET' && /^\/[^/.]{3,60}\/?$/.test(p)) return serveFile(res, 'student.html');
 
     // ----- Öğrenci API -----
     if (req.method === 'POST' && p === '/api/join') {
@@ -197,8 +199,10 @@ const server = http.createServer(async (req, res) => {
       sse(res, 'history', messagesFor(s.id));
       toTeachers('student', publicStudent(s));
       req.on('close', () => {
-        studentClients.get(s.id).delete(res);
-        toTeachers('student', publicStudent(s));
+        const set = studentClients.get(s.id);
+        if (set) set.delete(res);
+        // Öğrenci silinmişse (veya gezi bitirildiyse) öğretmene tekrar gösterme
+        if (state.students[s.id]) toTeachers('student', publicStudent(s));
       });
       return;
     }
@@ -242,13 +246,12 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { ok: true });
       }
       if (req.method === 'POST' && p === '/api/admin/reset') {
-        // Geziyi bitir: tüm veriyi sil. TRIP_CODE ortam değişkeni yoksa yeni karekod da üretilir.
+        // Geziyi bitir: tüm öğrenci/konum/mesaj verisini sil. Gezi kodu ve karekod AYNI kalır.
         toAllStudents('removed', {});
         for (const set of studentClients.values()) for (const r of set) r.end();
         studentClients.clear();
         state.students = {};
         state.messages = [];
-        if (!process.env.TRIP_CODE) state.tripCode = newCode();
         dirty = true; save();
         for (const r of teacherClients) r.end();
         teacherClients.clear();
@@ -270,3 +273,5 @@ server.listen(PORT, () => {
   console.log('==============================================');
 });
 process.on('SIGTERM', () => { dirty = true; save(); setTimeout(() => process.exit(0), 300); });
+// Beklenmedik bir hata gezinin ortasında sunucuyu durdurmasın
+process.on('uncaughtException', (e) => console.error('Hata (sunucu çalışmaya devam ediyor):', e));

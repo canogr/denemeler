@@ -82,10 +82,19 @@
     #mapWrap { flex: none; height: 42vh; }
     #side { max-width: none; border-left: 0; }
   }
+  #poster { display: none; }
+  @page { size: A4 portrait; margin: 12mm; }
   @media print {
-    body * { visibility: hidden; }
-    #qrPrint, #qrPrint * { visibility: visible; }
-    #qrPrint { position: absolute; inset: 0; text-align: center; padding-top: 40px; }
+    body > *:not(#poster) { display: none !important; }
+    html, body { background: #fff; height: auto; }
+    #poster { display: block !important; text-align: center; color: #000; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    #poster h1 { font-size: 44pt; margin: 0 0 2mm; }
+    #poster .sub { font-size: 17pt; margin: 0 0 6mm; }
+    #poster .pqr svg { width: 115mm; height: 115mm; }
+    #poster .lbl { font-size: 15pt; margin: 4mm 0 1mm; }
+    #poster .plink { font-size: 26pt; font-weight: 800; word-break: break-all; }
+    #poster .pcode { font-size: 64pt; font-weight: 900; letter-spacing: 6mm; font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.1; }
+    #poster ol { text-align: left; font-size: 15pt; line-height: 1.5; margin: 6mm auto 0; max-width: 165mm; padding-left: 8mm; }
   }
 </style>
 </head>
@@ -152,7 +161,11 @@
           <p style="margin:10px 0 2px;font-size:14px">Gezi kodu</p>
           <div id="bigCode"></div>
         </div>
-        <button class="blue" onclick="window.print()">🖨️ Yazdır</button>
+        <div style="text-align:left;margin:4px 0 10px">
+          <label for="tinyUrl" style="font-size:13px;font-weight:600">Afişte yazacak kısa bağlantı (isteğe bağlı, örn. tinyurl ile kısalttığınız):</label>
+          <input id="tinyUrl" placeholder="tinyurl.com/okulgezisi" style="width:100%;margin-top:4px" autocomplete="off">
+        </div>
+        <button class="blue" onclick="window.print()">🖨️ A4 afiş yazdır</button>
         <button id="copyBtn">🔗 Bağlantıyı kopyala</button>
         <p style="font-size:13px;color:var(--muted);text-align:left">
           Öğrenciler karekodu okutunca adını yazar, konum ve bildirim iznini verir. Sizin telefon numaranız hiçbir yerde görünmez.
@@ -160,7 +173,7 @@
         </p>
         <div class="danger">
           <button class="red" id="resetBtn">Geziyi bitir ve tüm verileri sil</button>
-          <p style="font-size:12px;color:var(--muted)">Tüm öğrenci, konum ve mesaj kayıtları silinir; öğrencilerin paylaşımı durur.</p>
+          <p style="font-size:12px;color:var(--muted)">Tüm öğrenci, konum ve mesaj kayıtları silinir; öğrencilerin paylaşımı durur. <b>Gezi kodu ve karekod değişmez</b>, afiş sonraki gezilerde de çalışır.</p>
           <button class="sm" id="logoutBtn">Çıkış yap</button>
         </div>
       </div>
@@ -168,6 +181,23 @@
   </main>
 </div>
 <div id="toast" class="hidden"></div>
+
+<!-- Sadece yazdırırken görünen A4 afiş -->
+<div id="poster">
+  <h1>🚌 GEZİ TAKİP</h1>
+  <p class="sub">Kaybolursan veya öğretmenine ulaşman gerekirse</p>
+  <div class="pqr" id="pQr"></div>
+  <div class="lbl">📷 Telefonunun kamerasıyla okut <b>veya</b> tarayıcıya yaz:</div>
+  <div class="plink" id="pLink"></div>
+  <div class="lbl">Gezi kodu</div>
+  <div class="pcode" id="pCode"></div>
+  <ol>
+    <li>Adını ve soyadını yaz, onay kutusunu işaretle.</li>
+    <li>Konum ve bildirim izni sorulunca <b>İzin Ver</b>'e bas.</li>
+    <li><b>Sayfayı kapatma!</b> Öğretmeninin mesajları buraya gelir, sen de cevap yazabilirsin.</li>
+    <li>Kaybolursan kırmızı <b>🆘 YARDIM</b> düğmesine bas ve olduğun yerde bekle.</li>
+  </ol>
+</div>
 
 <script>
 (() => {
@@ -415,10 +445,16 @@
     const url = joinUrl();
     $('shortUrl').textContent = location.host + '/' + tripCode;
     $('bigCode').textContent = tripCode;
+    $('pCode').textContent = tripCode;
+    const tiny = $('tinyUrl').value.trim().replace(/^https?:\/\//, '');
+    $('pLink').textContent = tiny || (location.host + '/' + tripCode);
     if (typeof qrcode === 'undefined') { $('qr').textContent = 'Karekod kütüphanesi yüklenemedi; bağlantıyı kopyalayıp bir karekod oluşturucuya yapıştırın.'; return; }
     const q = qrcode(0, 'M'); q.addData(url); q.make();
     $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    $('pQr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 1, scalable: true });
   }
+  $('tinyUrl').value = localStorage.getItem('gezi-takip-tiny') || '';
+  $('tinyUrl').oninput = () => { localStorage.setItem('gezi-takip-tiny', $('tinyUrl').value.trim()); drawQr(); };
   $('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(joinUrl()); toast('Bağlantı kopyalandı'); } catch (_) { prompt('Bağlantı:', joinUrl()); } };
   $('resetBtn').onclick = async () => {
     if (!confirm('Gezi bitirilsin ve TÜM veriler silinsin mi? Bu işlem geri alınamaz.')) return;

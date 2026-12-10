@@ -19,22 +19,28 @@ Uygulamanın internette çalışması için ücretsiz [Render](https://render.co
 2. Sağ üstten **New → Blueprint** seçin.
 3. `canogr/denemeler` deposunu seçin (izin isterse GitHub'da bu depoya erişim verin).
    Dal (branch) sorulursa uygulamanın bulunduğu dalı seçin.
-4. Render `render.yaml` dosyasını otomatik okur → **Apply / Deploy** deyin.
-5. 1–2 dakika sonra size `https://gezi-takip-xxxx.onrender.com` gibi bir adres verir.
-6. **Öğretmen şifreniz:** Render'da servise tıklayın → **Environment** sekmesi → `ADMIN_KEY` değeri.
-   (İsterseniz burada daha kolay bir şifreyle değiştirebilirsiniz; kaydedince servis yeniden başlar.)
+4. Render sizden iki değer ister:
+   - `ADMIN_KEY` → **öğretmen şifreniz** (sadece siz bileceksiniz).
+   - `TRIP_CODE` → **sabit gezi kodu**, örn. `GEZI7`. 5 harf/rakam önerilir, Türkçe harf yazsanız da olur (Ş→S, İ→I).
+     **Bu kod hiç değişmez**, karekod ve afiş hep aynı kalır.
+5. **Apply / Deploy** deyin. 1–2 dakika sonra size `https://gezi-takip-xxxx.onrender.com` gibi bir adres verilir.
+6. Öğrenci bağlantınız: `https://gezi-takip-xxxx.onrender.com/GEZI7`. Bunu isterseniz tinyurl.com ile kısaltın
+   (örn. `tinyurl.com/okulgezisi`). Kısa bağlantı **kodlu adrese** yönlendirmeli.
+7. Panel → **Karekod** sekmesi → kısa bağlantıyı kutuya yazın → **🖨️ A4 afiş yazdır**.
+   Afişte karekod, kısa bağlantı, büyük harflerle gezi kodu ve öğrenci için 4 adımlık talimat bulunur.
+   Karekod doğrudan sitenize gider; tinyurl kapansa bile afişteki karekod çalışmaya devam eder.
 
 > Kendi bilgisayarınızda denemek için: `node server.js` → http://localhost:3000/ogretmen
-> (şifre terminalde yazar). Telefondan erişim için gerçek bir sunucu (Render) gerekir.
+> (şifre ve öğrenci bağlantısı terminalde yazar). Telefondan erişim için gerçek bir sunucu (Render) gerekir.
 
 ## 2) Gezi günü
 
 **Öğretmen:**
 1. Telefonunuzdan `https://…onrender.com/ogretmen` adresini açın, şifreyi girin.
 2. Konum ve bildirim izni sorulursa **izin verin** (öğrencilere olan uzaklığınızı görmek için).
-3. **Karekod** sekmesini öğrencilere gösterin (ya da **Yazdır** ile kâğıda basın).
-   Karekodun altında **kısa bağlantı** ve **5 harfli gezi kodu** yazar. Karekodu okutamayan öğrenci bağlantıyı tarayıcıya yazabilir
-   (büyük/küçük harf fark etmez) ya da sadece site adresine girip gezi kodunu yazabilir.
+3. Öğrencilere afişteki karekodu okutun (otobüse asılı A4 ya da paneldeki **Karekod** sekmesi).
+   Karekodu okutamayan öğrenci kısa bağlantıyı tarayıcıya yazabilir ya da sadece site adresine girip gezi kodunu yazabilir.
+   Büyük/küçük harf fark etmez.
 4. Öğrenciler katıldıkça listede ve haritada belirir.
 
 **Öğrenci:**
@@ -43,7 +49,8 @@ Uygulamanın internette çalışması için ücretsiz [Render](https://render.co
 3. Konum (ve varsa bildirim) iznine **İzin Ver** der.
 4. **Sayfayı açık bırakır.** Mesajlar sesli/titreşimli gelir; cevap yazabilir; kaybolursa kırmızı **YARDIM** düğmesine basar.
 
-**Gezi bitince:** Karekod sekmesi → **Geziyi bitir ve tüm verileri sil**.
+**Gezi bitince:** Karekod sekmesi → **Geziyi bitir ve tüm verileri sil**. Öğrenci, konum ve mesaj kayıtları silinir.
+**Gezi kodu ve afiş aynı kalır**, bir sonraki gezide de kullanabilirsiniz.
 
 ## Renkler (öğretmen paneli)
 
@@ -65,7 +72,7 @@ Uygulamanın internette çalışması için ücretsiz [Render](https://render.co
 ## Teknik
 
 - Bağımlılık yok: Node.js 18+ (`server.js`), arayüz `public/` içinde. Harita: Leaflet + OpenStreetMap.
-- Ayarlar (ortam değişkenleri): `ADMIN_KEY` (öğretmen şifresi), `TRIP_CODE` (isteğe bağlı; kendi gezi kodunuz, örn. `GEZI7`), `PORT`, `DATA_FILE`.
-- `TRIP_CODE` verilmezse kod şifreden türetilir; bu yüzden sunucu yeniden başlasa da değişmez. "Geziyi bitir" yeni bir kod üretir.
+- Ayarlar (ortam değişkenleri): `ADMIN_KEY` (öğretmen şifresi), `TRIP_CODE` (sabit gezi kodu, örn. `GEZI7`), `PORT`, `DATA_FILE`.
+- `TRIP_CODE` verilmezse kod şifreden türetilir. Gezi kodu hiçbir durumda kendiliğinden değişmez; değiştirmek için Render'da `TRIP_CODE` değerini değiştirin (eski afiş çalışmaz olur).
 - Yanlış kod denemeleri sınırlıdır (aynı adresten 10 dakikada 30 deneme).
 - Anlık iletişim için Server-Sent Events kullanılır. Öğrenciler ~10 saniyede bir konum, 30 saniyede bir "buradayım" sinyali gönderir.

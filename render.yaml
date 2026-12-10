@@ -7,7 +7,8 @@ services:
     startCommand: node server.js
     healthCheckPath: /health
     envVars:
-      - key: ADMIN_KEY      # Öğretmen paneli şifresi (Render panelinde görebilir / değiştirebilirsiniz)
-        generateValue: true
-      # İsteğe bağlı: kendi gezi kodunuzu belirlemek için TRIP_CODE ekleyin (örn. GEZI7).
-      # Eklemezseniz şifreden türetilen 5 karakterlik sabit bir kod kullanılır.
+      # Render kurulum sırasında bu iki değeri SİZE SORAR:
+      - key: ADMIN_KEY      # Öğretmen paneli şifresi (sadece siz bileceksiniz)
+        sync: false
+      - key: TRIP_CODE      # Sabit 5 haneli gezi kodu, örn. GEZI7 — karekod ve afiş bu koda göre hiç değişmez
+        sync: false
