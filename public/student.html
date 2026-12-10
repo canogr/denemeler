@@ -49,12 +49,17 @@
 <div id="banner"></div>
 <div class="wrap">
 
-  <!-- Geçersiz kod -->
+  <!-- Gezi kodu girişi (bağlantıda kod yoksa ya da kod yanlışsa) -->
   <section id="v-bad" class="hidden">
-    <div class="card center">
-      <h1>Karekod geçersiz</h1>
-      <p>Bu bağlantı çalışmıyor. Lütfen öğretmeninizin karekodunu tekrar okutun.</p>
+    <h1>🚌 Gezi Takip</h1>
+    <div class="card">
+      <label for="code">Gezi kodu</label>
+      <input id="code" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"
+        placeholder="Örn. K7M3P" style="text-transform:uppercase;letter-spacing:4px;font-size:24px;text-align:center;font-weight:700">
+      <button id="codeBtn" class="primary" style="margin-top:12px">Devam</button>
+      <div id="codeErr" class="err"></div>
     </div>
+    <p style="font-size:13px;color:var(--muted)">Kodu öğretmeninizden alın ya da öğretmeninizin karekodunu okutun.</p>
   </section>
 
   <!-- Katılım -->
@@ -113,11 +118,13 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
-  const T = params.get('t');
+  // Kod iki şekilde gelebilir: site.com/K7M3P  ya da  site.com/?t=K7M3P
+  const norm = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let T = norm(params.get('t') || location.pathname.replace(/^\/+|\/+$/g, '')) || null;
   const KEY = 'gezi-takip';
   let session = null;
   try { session = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) {}
-  if (session && T && session.t !== T) session = null;
+  if (session && T && norm(session.t) !== T) session = null;
 
   const views = ['v-bad', 'v-join', 'v-main', 'v-left'];
   function show(v) { views.forEach(x => $(x).classList.toggle('hidden', x !== v)); }
@@ -200,7 +207,7 @@
   async function rejoin() {
     let r;
     try { r = await api('/api/join', { t: session.t, name: session.name, id: session.id, secret: session.secret }); }
-    catch (e) { if (e.status === 403) { stop(); show('v-bad'); } throw e; }
+    catch (e) { if (e.status === 403) { stop(); badCode('Gezi kodu artık geçerli değil. Öğretmeninizden yeni kodu isteyin.'); } throw e; }
     session = Object.assign(session, r);
     localStorage.setItem(KEY, JSON.stringify(session));
     setTimeout(() => sendLoc(true), 0);   // yeniden bağlanınca konumu hemen gönder
@@ -280,10 +287,25 @@
       localStorage.setItem(KEY, JSON.stringify(session));
       start();
     } catch (e) {
+      if (e.status === 403) return badCode(e.message);
       $('joinErr').textContent = e.message;
       syncBtn();
     }
   };
+
+  function badCode(msg) {
+    T = null; show('v-bad');
+    $('codeErr').textContent = msg || '';
+    history.replaceState(null, '', '/');
+  }
+  $('codeBtn').onclick = () => {
+    const c = norm($('code').value);
+    if (c.length < 3) { $('codeErr').textContent = 'Lütfen gezi kodunu yazın.'; return; }
+    T = c; $('codeErr').textContent = '';
+    history.replaceState(null, '', '/' + c);
+    show('v-join'); $('name').focus();
+  };
+  $('code').onkeydown = (e) => { if (e.key === 'Enter') $('codeBtn').click(); };
 
   $('sendForm').onsubmit = async (ev) => {
     ev.preventDefault();

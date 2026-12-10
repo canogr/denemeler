@@ -71,7 +71,8 @@
 
   #qrPane { padding: 16px; text-align:center; }
   #qr svg, #qr img { width: min(80vw, 340px); height:auto; }
-  #qrUrl { word-break: break-all; font-size: 13px; color: var(--muted); }
+  #shortUrl { font-size: 22px; font-weight: 800; word-break: break-all; color: var(--blue); }
+  #bigCode { font-size: 44px; font-weight: 900; letter-spacing: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; margin-bottom: 14px; }
   .danger { margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
 
   .leaflet-tooltip.lbl { font-weight: 700; font-size: 12px; padding: 2px 6px; }
@@ -146,7 +147,10 @@
           <h2 style="margin:4px 0">Gezi Takip</h2>
           <p style="margin:0 0 10px">Telefonunuzun kamerasıyla okutun</p>
           <div id="qr"></div>
-          <p id="qrUrl"></p>
+          <p style="margin:6px 0 2px;font-size:14px">veya tarayıcıya yazın:</p>
+          <div id="shortUrl"></div>
+          <p style="margin:10px 0 2px;font-size:14px">Gezi kodu</p>
+          <div id="bigCode"></div>
         </div>
         <button class="blue" onclick="window.print()">🖨️ Yazdır</button>
         <button id="copyBtn">🔗 Bağlantıyı kopyala</button>
@@ -405,11 +409,12 @@
   };
 
   // ---------- Karekod ----------
-  function joinUrl() { return location.origin + '/?t=' + encodeURIComponent(tripCode); }
+  function joinUrl() { return location.origin + '/' + encodeURIComponent(tripCode); }
   function drawQr() {
     if (!tripCode) return;
     const url = joinUrl();
-    $('qrUrl').textContent = url;
+    $('shortUrl').textContent = location.host + '/' + tripCode;
+    $('bigCode').textContent = tripCode;
     if (typeof qrcode === 'undefined') { $('qr').textContent = 'Karekod kütüphanesi yüklenemedi; bağlantıyı kopyalayıp bir karekod oluşturucuya yapıştırın.'; return; }
     const q = qrcode(0, 'M'); q.addData(url); q.make();
     $('qr').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });

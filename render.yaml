@@ -9,5 +9,5 @@ services:
     envVars:
       - key: ADMIN_KEY      # Öğretmen paneli şifresi (Render panelinde görebilir / değiştirebilirsiniz)
         generateValue: true
-      - key: TRIP_CODE      # Karekoddaki gizli gezi kodu; sunucu yeniden başlasa da karekod geçerli kalır
-        generateValue: true
+      # İsteğe bağlı: kendi gezi kodunuzu belirlemek için TRIP_CODE ekleyin (örn. GEZI7).
+      # Eklemezseniz şifreden türetilen 5 karakterlik sabit bir kod kullanılır.

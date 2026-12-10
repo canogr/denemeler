@@ -13,10 +13,19 @@ const PUBLIC = path.join(__dirname, 'public');
 // ---------- Durum ----------
 let state = { tripCode: null, adminKey: null, students: {}, messages: [] };
 try { state = Object.assign(state, JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); } catch (_) {}
-if (process.env.TRIP_CODE) state.tripCode = process.env.TRIP_CODE;
-if (!state.tripCode) state.tripCode = crypto.randomBytes(4).toString('hex');
 if (process.env.ADMIN_KEY) state.adminKey = process.env.ADMIN_KEY;
 if (!state.adminKey) state.adminKey = crypto.randomBytes(5).toString('hex');
+
+// Gezi kodu: kısa, elle yazılabilir (karışan 0/O, 1/I gibi harfler yok). Örn: K7M3P
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const normCode = (c) => String(c || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+const codeFrom = (bytes) => Array.from(bytes.subarray(0, 5), b => ALPH[b % ALPH.length]).join('');
+const newCode = () => codeFrom(crypto.randomBytes(5));
+// Öncelik: TRIP_CODE ortam değişkeni > kayıtlı kod > şifreden türetilen sabit kod
+// (türetilen kod sayesinde ücretsiz sunucu veriyi kaybedip yeniden başlasa da kod değişmez)
+if (process.env.TRIP_CODE) state.tripCode = normCode(process.env.TRIP_CODE);
+if (!state.tripCode || !/^[A-Z0-9]{3,12}$/.test(state.tripCode))
+  state.tripCode = codeFrom(crypto.createHmac('sha256', state.adminKey).update('gezi-kodu').digest());
 
 let dirty = true;
 function save() {
@@ -27,6 +36,8 @@ function save() {
 setInterval(save, 5000);
 
 const MAX_MESSAGES = 2000;
+const failed = new Map();   // ip -> { n, ts }  (yanlış kod denemelerini sınırlamak için)
+setInterval(() => failed.clear(), 60 * 60000);
 const rid = (n = 8) => crypto.randomBytes(n).toString('hex');
 const eq = (a, b) => {
   const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || ''));
@@ -115,11 +126,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/sw.js') return serveFile(res, 'sw.js');
     if (req.method === 'GET' && /^\/vendor\/(images\/)?[\w.-]+$/.test(p)) return serveFile(res, p.slice(1));
     if (req.method === 'GET' && p === '/health') return json(res, 200, { ok: true });
+    // Kısa bağlantı: site.com/K7M3P  → öğrenci sayfası (kodu sayfa adresten okur)
+    if (req.method === 'GET' && /^\/[A-Za-z0-9]{3,12}\/?$/.test(p)) return serveFile(res, 'student.html');
 
     // ----- Öğrenci API -----
     if (req.method === 'POST' && p === '/api/join') {
       const b = await readBody(req);
-      if (!eq(b.t, state.tripCode)) return json(res, 403, { error: 'Geçersiz veya süresi dolmuş karekod.' });
+      const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+      const f = failed.get(ip);
+      if (f && f.n >= 30 && Date.now() - f.ts < 10 * 60000) return json(res, 429, { error: 'Çok fazla yanlış deneme. 10 dakika sonra tekrar deneyin.' });
+      if (!eq(normCode(b.t), state.tripCode)) {
+        failed.set(ip, { n: (f && Date.now() - f.ts < 10 * 60000 ? f.n : 0) + 1, ts: Date.now() });
+        return json(res, 403, { error: 'Gezi kodu yanlış. Öğretmeninize tekrar sorun.' });
+      }
       const name = clean(b.name, 40);
       if (name.length < 2) return json(res, 400, { error: 'Lütfen adınızı ve soyadınızı yazın.' });
       // Aynı cihaz tekrar giriyorsa eski kaydı kullan
@@ -229,7 +248,7 @@ const server = http.createServer(async (req, res) => {
         studentClients.clear();
         state.students = {};
         state.messages = [];
-        if (!process.env.TRIP_CODE) state.tripCode = crypto.randomBytes(4).toString('hex');
+        if (!process.env.TRIP_CODE) state.tripCode = newCode();
         dirty = true; save();
         for (const r of teacherClients) r.end();
         teacherClients.clear();
@@ -247,6 +266,7 @@ server.listen(PORT, () => {
   console.log(` Gezi Takip çalışıyor: http://localhost:${PORT}`);
   console.log(` Öğretmen paneli:     /ogretmen`);
   console.log(` Öğretmen şifresi:    ${state.adminKey}${process.env.ADMIN_KEY ? ' (ADMIN_KEY)' : ''}`);
+  console.log(` Öğrenci bağlantısı:  http://localhost:${PORT}/${state.tripCode}`);
   console.log('==============================================');
 });
 process.on('SIGTERM', () => { dirty = true; save(); setTimeout(() => process.exit(0), 300); });
