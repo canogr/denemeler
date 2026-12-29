@@ -1,1 +1,25 @@
-{"harness": "2.0", "platform": "android", "name": "Ders ve defter", "prompt": "Ders sırasında hangi kazanımı deftere yazmam gerektiğini ve derste ne anlatacağımı hangi sınıfta, hangi saatte olduğuma göre gösteren bir widget; bunu Android telefonumun ana ekranında istiyorum.", "look": {"level": 2, "style": "Classroom door plate", "move": "plate", "idea": "Which class, what to teach and write", "hero": "The class name and its topic", "archetype": "headline", "palette": "light sky, deep blue plate", "type": "default, class bold, topic semibold"}, "hosts": [], "connector": null, "updates": [{"kind": "clock", "origin": "inferred", "every": 40}]}
+{
+ "harness": "2.0",
+ "platform": "android",
+ "name": "Bilim Defterim",
+ "prompt": "Ders sırasında hangi kazanımı deftere yazmam gerektiğini ve derste ne anlatacağımı hangi sınıfta, hangi saatte olduğuma göre gösteren bir widget; bunu Android telefonumun ana ekranında istiyorum. Change: Adı Bilim Defterim olsun; klasik bilim defteri görünümü: krem arka plan #FFF8E8, koyu orman yeşili #153D29, bakır #A64B19, bej kazanım kutusu #F3E2C5, ince altın kahverengi çerçeve, yuvarlatılmış köşeler, Georgia benzeri serif başlıklar, konuya göre vintage bilimsel çizimler. Üstte sınıf, ders adı, konu, tarih ve saat; Deftere yaz (eksiksiz kazanım metni); Derste anlat 01, 02, 03; sağ üstte takvim simgesiyle sınav ekleme, düzenleme, silme, sınav saati düğmeleri; konunun altında kırmızı (Sınava 5 ders kaldı!) sayacı, her şube için ayrı, gerçek ders saatiyle; altta günün kalan dersleri işaretlenebilir kutularla.",
+ "look": {
+  "level": 2,
+  "style": "Vintage science notebook",
+  "manner": true,
+  "idea": "Which class, what to write, exam countdown",
+  "hero": "The class name and its topic",
+  "archetype": "headline",
+  "palette": "cream, forest green, copper, beige box, thin gold frame",
+  "type": "serif headings, default body"
+ },
+ "hosts": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 40
+  }
+ ]
+}
