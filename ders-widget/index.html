@@ -129,6 +129,7 @@ h1 small{font-size:25px;color:var(--dust)}
   <button class="line" id="bell" aria-pressed="false" hidden>Zil hatırlatması</button>
   <button class="line" id="inst" hidden>Masaüstüne kur</button>
  </div>
+ <p class="warn" id="yol" hidden>Widget buradan kurulamıyor. Bu sayfayı bilgisayarına kurulu Claude uygulamasında aç (tarayıcıda, telefonda ya da ayrı açılan pencerede olmaz). Orada “Masaüstüne kur” düğmesi bu satırın yerinde çıkar.</p>
  <p id="msg" role="status"></p>
  <div class="foot">
   <p>Fen kazanımları 2026-2027 çerçeve planından, Ahlak ve Temel Yaşam onaylı yıllık planlarından, Rehberlik aylık çalışma takviminden. DYK, bu yılın kurs planı yüklenene kadar haftanın 8. sınıf kazanımlarını izler. Zümre planın farklıysa “Değiştir” ile düzelt.</p>
@@ -300,15 +301,16 @@ render(1);
  }catch{clearTimeout(t);ready=null;say('Bu görünümde kayıt yok; değişiklikler kapanınca silinir.')}})();
 
 function bellUi(){$('bell').setAttribute('aria-pressed',!!docs.ayar?.zil)}
+const yol=()=>{$('yol').hidden=!($('inst').hidden&&$('wid').hidden)};setTimeout(yol,4000);
 (async()=>{let d=null;try{d=await claude.use('desktop')}catch{}if(!d)return;
- if(!d.fs){try{const s=await d.install?.state();if(s==='available'||s==='installed'&&d.install.open){$('inst').hidden=false;$('inst').textContent=s==='installed'?'Uygulamayı aç':'Masaüstüne kur';$('inst').onclick=()=>s==='installed'?d.install.open():d.install.request()}}catch{}return}
+ if(!d.fs){try{const s=await d.install?.state();if(s==='available'||s==='installed'&&d.install.open){$('inst').hidden=false;$('inst').textContent=s==='installed'?'Uygulamayı aç':'Masaüstüne kur';$('inst').onclick=()=>s==='installed'?d.install.open():d.install.request()}}catch{}yol();return}
  desktop=d;
  try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#1f4d3f';x.beginPath();x.roundRect(12,12,232,232,48);x.fill();x.fillStyle='#fff';x.fillRect(64,56,128,148);x.fillStyle='#c9263a';x.fillRect(88,56,6,148);x.fillStyle='#9dbfe0';for(let i=0;i<4;i++)x.fillRect(64,86+i*28,128,4);x.strokeStyle='#c9263a';x.lineWidth=16;x.lineCap='round';x.beginPath();x.moveTo(112,142);x.lineTo(138,168);x.lineTo(188,96);x.stroke();await d.app?.dock?.setIcon(c.toDataURL())}catch{}
  const perm=async p=>{try{const r=await d.permissions?.request([p]);return r}catch{return null}};
  // Widget: kenarlıksız, köşede duran, diğer pencerelerin üstüne çıkmayan pencere
  const W={frame:false,dragHeight:0,alwaysOnTop:false,hasShadow:true,roundedCorners:true,width:340,height:420},N={width:400,height:760},cl=document.body.classList;
  let mini=false;try{mini=(await d.window.getOptions()).applied?.frame===false}catch{}
- $('wid').hidden=$('bell').hidden=false;$('wid').setAttribute('aria-pressed',mini);$('wid').textContent=mini?'Normal pencere yap':'Widget yap';bellUi();
+ $('wid').hidden=$('bell').hidden=false;$('yol').hidden=true;$('wid').setAttribute('aria-pressed',mini);$('wid').textContent=mini?'Normal pencere yap':'Widget yap';bellUi();
  $('wid').onclick=async()=>{try{if(!mini){await perm('overlay');try{sessionStorage.setItem('kose','1')}catch{}}const x=await d.window.setOptions(mini?N:W);if(x?.applied==='next_open')say('Uygulamayı kapatıp yeniden açınca geçerli olur.')}catch{say('Widget görünümü açılamadı. Uygulamanın izinlerinde kayan pencereye izin ver.')}};
  if(mini){cl.add('mini');const el=document.querySelector('main');let son=0,z;
   const sig=()=>{const f=cl.contains('full'),h=f?760:Math.ceil(el.getBoundingClientRect().height);if(h===son)return;son=h;Promise.resolve(d.window.place({pin:'top_right',width:f?400:340,height:h})).catch(()=>{son=0})};
