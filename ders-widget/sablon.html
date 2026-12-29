@@ -85,6 +85,17 @@ h1 small{font-size:25px;color:var(--dust)}
 .foot{font-size:14px;color:var(--soft);margin-top:14px}.foot p+p{margin-top:6px}
 #msg{font-size:14px;color:var(--soft);min-height:1.45em;margin-top:8px}
 @media(min-width:760px){main{grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);min-height:100vh}.board{padding:20px 28px 24px}h1{font-size:52px}.book{padding-right:28px;padding-bottom:28px}.ruled{margin-right:-28px;font-size:23px}.left{background:var(--paper)}.week{padding:20px 24px}}
+/* Widget görünümü: kenarlıksız küçük kart */
+#more{display:none}
+.mini .when,.mini #cls,.mini .prev span{app-region:drag;-webkit-app-region:drag}
+.mini button{app-region:no-drag;-webkit-app-region:no-drag}
+.mini #more{display:block}
+.mini main{grid-template-columns:minmax(0,1fr);min-height:0}
+.mini:not(.full) :is(.week,.note,.src,#chg,.edit){display:none}
+.mini:not(.full) .board{padding:6px 16px 18px}
+.mini:not(.full) h1{font-size:34px}.mini:not(.full) h1 small{font-size:20px}
+.mini:not(.full) .teach{margin-top:8px;font-size:15px}.mini:not(.full) .teach h3{font-size:23px}
+.mini:not(.full) .book{padding-bottom:12px}.mini:not(.full) .ruled{min-height:60px;font-size:19px}
 </style>
 </head>
 <body>
@@ -92,7 +103,7 @@ h1 small{font-size:25px;color:var(--dust)}
 <div class="left">
 <div class="prev" id="prev" hidden></div>
 <section class="board" aria-label="Ders">
- <div class="when"><span id="when" role="status"></span><button id="now" hidden>Şimdiye dön</button></div>
+ <div class="when"><span id="when" role="status"></span><button id="now" hidden>Şimdiye dön</button><button id="more" aria-expanded="false">Tümü</button></div>
  <h1 id="cls">Ders ve defter</h1>
  <div class="bar" id="bar" hidden><i></i></div>
  <div class="teach" id="teach"></div>
@@ -114,7 +125,7 @@ h1 small{font-size:25px;color:var(--dust)}
  <div class="tools">
   <button class="line" id="prog" aria-pressed="false">Programı düzenle</button>
   <button class="line" id="okul" aria-pressed="true">Yalnız okuldayken</button>
-  <button class="line" id="top" aria-pressed="false" hidden>Üstte tut</button>
+  <button class="line" id="wid" aria-pressed="false" hidden>Widget yap</button>
   <button class="line" id="bell" aria-pressed="false" hidden>Zil hatırlatması</button>
   <button class="line" id="inst" hidden>Masaüstüne kur</button>
  </div>
@@ -294,10 +305,19 @@ function bellUi(){$('bell').setAttribute('aria-pressed',!!docs.ayar?.zil)}
  desktop=d;
  try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#1f4d3f';x.beginPath();x.roundRect(12,12,232,232,48);x.fill();x.fillStyle='#fff';x.fillRect(64,56,128,148);x.fillStyle='#c9263a';x.fillRect(88,56,6,148);x.fillStyle='#9dbfe0';for(let i=0;i<4;i++)x.fillRect(64,86+i*28,128,4);x.strokeStyle='#c9263a';x.lineWidth=16;x.lineCap='round';x.beginPath();x.moveTo(112,142);x.lineTo(138,168);x.lineTo(188,96);x.stroke();await d.app?.dock?.setIcon(c.toDataURL())}catch{}
  const perm=async p=>{try{const r=await d.permissions?.request([p]);return r}catch{return null}};
- let up=false;const ui=()=>{$('top').setAttribute('aria-pressed',up);$('top').textContent=up?'Üstte duruyor':'Üstte tut'};
- try{up=!!(await d.window.getOptions()).options?.alwaysOnTop}catch{}
- $('top').hidden=$('bell').hidden=false;ui();bellUi();
- $('top').onclick=async()=>{const v=!up;try{if(v)await perm('overlay');const r=await d.window.setOptions({alwaysOnTop:v,width:400,height:760});up=v;ui();if(r?.applied==='next_open')say('Uygulamayı kapatıp yeniden açınca geçerli olur.')}catch{say('Üstte tutma açılamadı. Uygulamanın izinlerine bak.')}};
+ // Widget: kenarlıksız, köşede duran, diğer pencerelerin üstüne çıkmayan pencere
+ const W={frame:false,dragHeight:0,alwaysOnTop:false,hasShadow:true,roundedCorners:true,width:340,height:420},N={width:400,height:760},cl=document.body.classList;
+ let mini=false;try{mini=(await d.window.getOptions()).applied?.frame===false}catch{}
+ $('wid').hidden=$('bell').hidden=false;$('wid').setAttribute('aria-pressed',mini);$('wid').textContent=mini?'Normal pencere yap':'Widget yap';bellUi();
+ $('wid').onclick=async()=>{try{if(!mini){await perm('overlay');try{sessionStorage.setItem('kose','1')}catch{}}const x=await d.window.setOptions(mini?N:W);if(x?.applied==='next_open')say('Uygulamayı kapatıp yeniden açınca geçerli olur.')}catch{say('Widget görünümü açılamadı. Uygulamanın izinlerinde kayan pencereye izin ver.')}};
+ if(mini){cl.add('mini');const el=document.querySelector('main');let son=0,z;
+  const sig=()=>{const f=cl.contains('full'),h=f?760:Math.ceil(el.getBoundingClientRect().height);if(h===son)return;son=h;Promise.resolve(d.window.place({pin:'top_right',width:f?400:340,height:h})).catch(()=>{son=0})};
+  const boy=new ResizeObserver(()=>{clearTimeout(z);z=setTimeout(sig,120)});boy.observe(el);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sig()});
+  $('more').onclick=()=>{const f=cl.toggle('full');$('more').textContent=f?'Küçült':'Tümü';$('more').setAttribute('aria-expanded',f);son=0;scrollTo(0,0);sig()};
+  let k=null;try{k=sessionStorage.getItem('kose');sessionStorage.removeItem('kose')}catch{}
+  if(k)Promise.resolve(d.window.place({anchor:'top_right',margin:20})).catch(()=>{});
+  Promise.resolve(d.window.setVisibleOnAllWorkspaces?.(true)).catch(()=>{})}
  $('bell').onclick=async()=>{const v=!docs.ayar?.zil;if(v)await perm('notifications');save('ayar',{...docs.ayar,zil:v});bellUi();if(v)say('Dersten 5 dk önce ve bitmeden 5 dk önce haber verir. Uygulama açık olmalı.')};
 })();
 }
